@@ -15,6 +15,9 @@ import com.doomscroll.backend.models.enumclass.ChallengeType;
 import com.doomscroll.backend.repositories.ChallengeCompletionRepository;
 import com.doomscroll.backend.repositories.ChallengeRepository;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class ChallengeServiceTest {
@@ -85,10 +88,10 @@ class ChallengeServiceTest {
         when(repository.findById(challenge.getId())).thenReturn(Optional.of(challenge));
         when(completion.completeIfActive(eq(challenge.getId()), eq(challenge.getClientId()), any()))
                 .thenReturn(true);
-        when(repository.countByClientIdAndCompletedAtIsNotNull(challenge.getClientId())).thenReturn(3L);
+        when(repository.countByClientIdAndCompletedAtIsNotNull(challenge.getClientId())).thenReturn(10L);
         var request = new CaptchaVerifyRequest(challenge.getId(), challenge.getPoemFragmentId(), "  ПРАВИЛЬНЫЙ   ОТВЕТ  ");
         var result = service.verifyCaptcha(challenge.getClientId(), request);
-        assertEquals(3, result.poemsSolved());
+        assertEquals(10, result.poemsSolved());
         assertEquals(2, result.nextDifficulty());
         assertTrue(result.blockedUntil().isAfter(java.time.Instant.now()));
     }

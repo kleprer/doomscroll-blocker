@@ -85,10 +85,15 @@ class PoemFragmentServiceTest {
         assertEquals(HttpStatus.NOT_FOUND, error.getStatus());
     }
 
-    @Test void rejectsDifficultyOutsideOneToFive() {
-        var error = assertThrows(ApiException.class,
-                () -> service.getRandomActivePoemFragmentByDifficulty(6));
+    @Test
+    void rejectsDifficultyOutsideOneToThree() {
+        var error = assertThrows(
+                ApiException.class,
+                () -> service.getRandomActivePoemFragmentByDifficulty(4)
+        );
+
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+
         verify(repository, never()).findAll();
     }
 

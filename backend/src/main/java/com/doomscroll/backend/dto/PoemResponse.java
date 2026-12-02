@@ -23,6 +23,6 @@ public record PoemResponse(
         @Schema(description = "Количество строк", example = "4")
         int lineCount,
 
-        @Schema(description = "Уровень сложности от 1 до 5", example = "1")
+        @Schema(description = "Уровень сложности от 1 до 3", example = "1")
         int difficultyLevel
 ) {}

@@ -38,8 +38,8 @@ public class ChallengeService {
     private static final Pattern WORD_PATTERN =
             Pattern.compile("[\\p{L}]+");
 
-    private static final int MAX_DIFFICULTY = 5;
-    private static final int SOLVED_PER_LEVEL = 3;
+    private static final int MAX_DIFFICULTY = 3;
+    private static final int SOLVED_PER_LEVEL = 10;
     private static final int UNBLOCK_MINUTES = 15;
     private static final int MAX_ATTEMPTS = 3;
 
@@ -419,7 +419,7 @@ public class ChallengeService {
         } catch (NumberFormatException exception) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
-                    "Difficulty must be auto or a number from 1 to 5"
+                    "Difficulty must be auto or a number from 1 to 3"
             );
         }
     }
@@ -433,9 +433,8 @@ public class ChallengeService {
 
     private int calculateMissingWords(int difficulty) {
         return switch (difficulty) {
-                case 1, 2 -> 1;
-                case 3, 4 -> 2;
-                case 5 -> 3;
+                case 2 -> 2;
+                case 3 -> 3;
                 default -> 1;
         };
 }

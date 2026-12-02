@@ -21,10 +21,8 @@ public class DifficultyService {
         int lineCount = calculateLineCount(content);
 
         if (lineCount <= 4) return 1;
-        if (lineCount <= 8) return 2;
-        if (lineCount <= 14) return 3;
-        if (lineCount <= 20) return 4;
+        if (lineCount <= 6) return 2;
 
-        return 5;
+        return 3;
     }
 }
