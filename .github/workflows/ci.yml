@@ -153,3 +153,5 @@ jobs:
           context: ./frontend_admin
           push: true
           tags: ${{ steps.image.outputs.namespace }}/frontend-admin:latest
+
+    
