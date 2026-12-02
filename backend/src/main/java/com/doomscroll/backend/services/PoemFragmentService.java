@@ -94,10 +94,10 @@ public class PoemFragmentService {
     }
 
     public PoemFragment getRandomActivePoemFragmentByDifficulty(int difficulty) {
-        if (difficulty < 1 || difficulty > 5) {
+        if (difficulty < 1 || difficulty > 3) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
-                    "Difficulty must be between 1 and 5"
+                    "Difficulty must be between 1 and 3"
             );
         }
 
