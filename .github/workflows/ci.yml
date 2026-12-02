@@ -1,165 +1,155 @@
-name: CI/CD Pipeline
+name: CI/CD
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [main, master]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [main, master]
+
+permissions:
+  contents: read
 
 jobs:
-  # ==========================================
-  # 1. ТЕСТИРОВАНИЕ И СБОРКА БЭКЕНДА
-  # ==========================================
   backend:
-    name: Backend (Test & Build)
+    name: Backend — test and build
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./backend
+        working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      
-      - name: Set up JDK 21
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          distribution: temurin
+          java-version: "21"
           cache: maven
-          
-      - name: Run Tests
-        run: ./mvnw test
-        
-      - name: Build JAR
-        run: ./mvnw package -DskipTests
-        
-      - name: Upload JAR Artifact
+
+      - name: Make Maven Wrapper executable
+        run: chmod +x ./mvnw
+
+      - name: Run tests
+        run: ./mvnw --batch-mode --no-transfer-progress test
+
+      - name: Package application
+        run: ./mvnw --batch-mode --no-transfer-progress package -DskipTests
+
+      - name: Upload backend JAR
         uses: actions/upload-artifact@v4
         with:
           name: backend-jar
           path: backend/target/*.jar
+          if-no-files-found: error
 
-  # ==========================================
-  # 2. ТЕСТИРОВАНИЕ И СБОРКА ОСНОВНОГО ФРОНТЕНДА
-  # ==========================================
-  frontend:
-    name: Frontend Extension (Test & Build)
+  extension:
+    name: Chrome Extension — test and build
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./frontend
+        working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      
-      - name: Set up Node.js 20
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: "22.22.2"
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
-          
+
       - name: Install dependencies
         run: npm ci
-        
-      - name: Run Tests
-        run: npx vitest run
-        
-      - name: Build Static Files
+
+      - name: Run tests
+        run: npm test
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Build extension
         run: npm run build
-        
-      - name: Upload Dist Artifact
+
+      - name: Upload extension package
         uses: actions/upload-artifact@v4
         with:
-          name: frontend-dist
-          path: frontend/dist
+          name: chrome-extension-dist
+          path: frontend/dist/
+          if-no-files-found: error
 
-  # ==========================================
-  # 3. ТЕСТИРОВАНИЕ И СБОРКА АДМИНКИ
-  # ==========================================
-  frontend_admin:
-    name: Frontend Admin (Test & Build)
+  admin:
+    name: Admin Panel — test and build
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ./frontend_admin
+        working-directory: frontend_admin
     steps:
-      - uses: actions/checkout@v4
-      
-      - name: Set up Node.js 20
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: "22.22.2"
+          cache: npm
           cache-dependency-path: frontend_admin/package-lock.json
-          
+
       - name: Install dependencies
         run: npm ci
-        
-      - name: Run Tests
-        run: npx vitest run
-        
-      - name: Build Static Files
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build admin panel
         run: npm run build
-        
-      - name: Upload Dist Artifact
+
+      - name: Upload admin build
         uses: actions/upload-artifact@v4
         with:
-          name: frontend-admin-dist
-          path: frontend_admin/dist
+          name: admin-dist
+          path: frontend_admin/dist/
+          if-no-files-found: error
 
-  # ==========================================
-  # 4. СБОРКА И ПУШ DOCKER-ОБРАЗОВ (CD)
-  # ==========================================
-  docker-build-push:
-    name: Docker Build & Push
-    needs: [backend, frontend, frontend_admin] # Ждем, пока пройдут ВСЕ тесты
+  publish:
+    name: Publish Docker images
+    needs: [backend, extension, admin]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' # Пушим только при коммите в main/master, не в PR
-    
+    if: github.event_name == 'push'
     permissions:
       contents: read
       packages: write
-
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Log in to GitHub Container Registry
+      - name: Normalize image namespace
+        id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: echo "namespace=ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # --- BACKEND DOCKER ---
-      - name: Build and Push Backend Docker Image
-        uses: docker/build-push-action@v5
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
         with:
           context: ./backend
           push: true
-          tags: ghcr.io/${{ github.repository }}/backend:latest
+          tags: ${{ steps.image.outputs.namespace }}/backend:latest
 
-      # --- FRONTEND (EXTENSION) DOCKER ---
-      - name: Build and Push Frontend Docker Image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./frontend
-          push: true
-          tags: ghcr.io/${{ github.repository }}/frontend:latest
-
-      # --- FRONTEND ADMIN DOCKER ---
-      # Если в папке frontend_admin есть Dockerfile, этот шаг соберет и запушит и его
-      - name: Check for Admin Dockerfile
-        id: check_dockerfile
-        run: |
-          if [ -f "frontend_admin/Dockerfile" ]; then
-            echo "exists=true" >> $GITHUB_OUTPUT
-          else
-            echo "exists=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Build and Push Admin Docker Image
-        if: steps.check_dockerfile.outputs.exists == 'true'
-        uses: docker/build-push-action@v5
+      - name: Build and push admin panel
+        uses: docker/build-push-action@v6
         with:
           context: ./frontend_admin
           push: true
-          tags: ghcr.io/${{ github.repository }}/frontend-admin:latest
+          tags: ${{ steps.image.outputs.namespace }}/frontend-admin:latest
