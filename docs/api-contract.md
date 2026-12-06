@@ -11,9 +11,7 @@ Base URL: `http://localhost:8080/api/v1`
 (`crypto.randomUUID()`) и хранит в `chrome.storage.local`. Прогресс (`poemsSolved`,
 сложность `auto`) считается на бэке **по этому id**.
 
-> ⚠ TODO(backend): сейчас без заголовка / с не-UUID бэк отвечает **500**
-> (нет обработчика `MissingRequestHeaderException` / `MethodArgumentTypeMismatchException`
-> в `GlobalExceptionHandler`). Должно быть **400**. Клиент всегда шлёт валидный id.
+Без заголовка или с не-UUID бэк отвечает **400** в общем формате ошибок (см. «Формат ошибок»). Клиент всегда шлёт валидный id.
 
 ## Уровни сложности
 
@@ -39,7 +37,7 @@ Header: `X-Client-Id`
 - `FILL_IN` — пропуски `_____`: 1 (уровень 1), 2 (уровень 2) или 3 (уровень 3). Ответ — слова
   **по порядку через пробел**.
 - Время жизни — 15 минут, попыток — 3.
-- 400 — неверный `difficulty`; 503 — нет стихов этого уровня.
+- 400 — неверный `difficulty` или заголовок `X-Client-Id`; 503 — нет стихов этого уровня.
 
 ## POST /captcha/refresh
 Header: `X-Client-Id`. Body: `{ requestId }`
