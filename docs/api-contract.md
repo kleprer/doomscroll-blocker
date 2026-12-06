@@ -1,4 +1,4 @@
-# API Contract v2.1
+# API Contract v2.2
 
 Base URL: `http://localhost:8080/api/v1`
 
@@ -11,14 +11,12 @@ Base URL: `http://localhost:8080/api/v1`
 (`crypto.randomUUID()`) и хранит в `chrome.storage.local`. Прогресс (`poemsSolved`,
 сложность `auto`) считается на бэке **по этому id**.
 
-> ⚠ TODO(backend): сейчас без заголовка / с не-UUID бэк отвечает **500**
-> (нет обработчика `MissingRequestHeaderException` / `MethodArgumentTypeMismatchException`
-> в `GlobalExceptionHandler`). Должно быть **400**. Клиент всегда шлёт валидный id.
+Без заголовка или с не-UUID бэк отвечает **400** в общем формате ошибок (см. «Формат ошибок»). Клиент всегда шлёт валидный id.
 
 ## Уровни сложности
 
-`difficultyLevel` 1–5 по числу непустых строк: 1 — до 4, 2 — 5–8, 3 — 9–14, 4 — 15–20, 5 — больше 20.
-`auto` = `min(5, 1 + poemsSolved / 3)`.
+`difficultyLevel` 1–3 по числу непустых строк: 1 — до 4, 2 — 5–6, 3 — 7 и больше.
+`auto` = `min(3, 1 + poemsSolved / 10)`.
 
 ## GET /health
 → `{ status, service, version }`
@@ -26,7 +24,7 @@ Base URL: `http://localhost:8080/api/v1`
 ## GET /poems
 → `[{ poemId, title, author, lines[], lineCount, difficultyLevel }]` (только активные)
 
-## GET /captcha/new?difficulty=auto|1..5
+## GET /captcha/new?difficulty=auto|1..3
 Header: `X-Client-Id`
 
 → 200
@@ -36,10 +34,10 @@ Header: `X-Client-Id`
 ```
 - Показывать нужно `displayText`. В `lines` пустые строки удалены.
 - `RETYPE` — перепечатать `displayText` целиком (с переносами и пустыми строками).
-- `FILL_IN` — пропуски `_____`: 1 (уровни 1–2), 2 (3–4) или 3 (5). Ответ — слова
+- `FILL_IN` — пропуски `_____`: 1 (уровень 1), 2 (уровень 2) или 3 (уровень 3). Ответ — слова
   **по порядку через пробел**.
 - Время жизни — 15 минут, попыток — 3.
-- 400 — неверный `difficulty`; 503 — нет стихов этого уровня.
+- 400 — неверный `difficulty` или заголовок `X-Client-Id`; 503 — нет стихов этого уровня.
 
 ## POST /captcha/refresh
 Header: `X-Client-Id`. Body: `{ requestId }`

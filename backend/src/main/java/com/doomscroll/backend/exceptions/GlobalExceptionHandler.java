@@ -15,7 +15,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.doomscroll.backend.dto.CaptchaErrorResponse;
@@ -82,6 +84,45 @@ public class GlobalExceptionHandler {
             status.value(),
             status.getReasonPhrase(),
             "Malformed JSON request",
+            request.getRequestURI(),
+            Instant.now()
+        );
+
+        return ResponseEntity.status(status).body(error);
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ResponseEntity<ApiError> handleMissingHeader(
+            MissingRequestHeaderException ex,
+            HttpServletRequest request
+    ) {
+        return badRequest(
+                "Required header '" + ex.getHeaderName() + "' is missing",
+                request
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        return badRequest(
+                "Invalid value for '" + ex.getName() + "'",
+                request
+        );
+    }
+
+    private ResponseEntity<ApiError> badRequest(
+            String message,
+            HttpServletRequest request
+    ) {
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+
+        ApiError error = new ApiError(
+            status.value(),
+            status.getReasonPhrase(),
+            message,
             request.getRequestURI(),
             Instant.now()
         );

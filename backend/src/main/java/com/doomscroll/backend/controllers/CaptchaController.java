@@ -84,7 +84,7 @@ public class CaptchaController {
             UUID clientId,
 
             @Parameter(
-                description = "Уровень сложности: auto, 1, 2, 3, 4 или 5",
+                description = "Уровень сложности: auto, 1, 2 или 3",
                 example = "auto"
             )
             @RequestParam(defaultValue = "auto")
