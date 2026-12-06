@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD
 
 on:
   push:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend tests
+    name: Backend — test and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -48,8 +48,15 @@ jobs:
       - name: Build backend
         run: bash ./mvnw -B package -DskipTests
 
+      - name: Upload backend jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target/*.jar
+          if-no-files-found: error
+
   extension:
-    name: Extension tests
+    name: Chrome Extension — test and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -80,8 +87,15 @@ jobs:
       - name: Build extension
         run: npm run build
 
+      - name: Upload extension build
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-dist
+          path: frontend/dist
+          if-no-files-found: error
+
   admin:
-    name: Admin tests
+    name: Admin Panel — test and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -108,3 +122,64 @@ jobs:
 
       - name: Build admin
         run: npm run build
+
+      - name: Upload admin build
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-dist
+          path: frontend_admin/dist
+          if-no-files-found: error
+
+  publish:
+    name: Publish Docker images
+    needs: [backend, extension, admin]
+    # только после успешных тестов и только для push в master (на PR не запускается)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Normalize image namespace
+        id: ns
+        run: echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.ns.outputs.owner }}/doomscroll-backend:latest
+            ghcr.io/${{ steps.ns.outputs.owner }}/doomscroll-backend:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Build and push admin panel
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend_admin
+          file: ./frontend_admin/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ steps.ns.outputs.owner }}/doomscroll-admin:latest
+            ghcr.io/${{ steps.ns.outputs.owner }}/doomscroll-admin:${{ github.sha }}
+          cache-from: type=gha,scope=admin
+          cache-to: type=gha,scope=admin,mode=max
