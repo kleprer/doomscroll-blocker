@@ -10,7 +10,59 @@
 | Расширение Chrome | `frontend/` | React 19 + TypeScript + Vite + CRXJS (MV3) | — |
 | Админ-сайт | `frontend_admin/` | React 19 + TypeScript + Vite | 5174 |
 
-API описан в [`docs/api-contract.md`](docs/api-contract.md).
+API описан в [`docs/api-contract.md`](docs/api-contract.md), интерактивная документация (Swagger UI) —
+на http://localhost:8080/swagger-ui.html после запуска бэкенда (эндпоинты `/admin/**` требуют сессию админа).
+
+## Как это устроено
+
+```mermaid
+flowchart LR
+    subgraph Browser["Браузер пользователя"]
+        CS["content script<br/>(считает скролл, рисует оверлей)"]
+        BG["background service worker<br/>(состояние, пауза, запросы к API)"]
+        POP["popup"]
+        CS <--> BG
+        POP <--> BG
+    end
+    ADM["Админ-сайт<br/>React + Vite :5174"]
+    subgraph Server["Docker Compose"]
+        API["Backend<br/>Spring Boot 4 / Java 21 :8080"]
+        DB[("MongoDB<br/>стихи, задания, админы")]
+        RD[("Redis<br/>сессии админа")]
+        API --> DB
+        API --> RD
+    end
+    BG -- "/api/v1/captcha/* (X-Client-Id)" --> API
+    ADM -- "/api/v1/admin/* (сессия + CSRF, прокси того же origin)" --> API
+```
+
+Зачем каждая часть:
+
+- **Расширение (MV3)** — единственный способ вмешаться в чужие страницы (YouTube, X, Reddit): content script
+  считает прокрутку и рисует оверлей, background хранит состояние (пауза, активное задание) и общается с API
+  (content script не ходит в сеть сам — так проще синхронизировать вкладки).
+- **Spring Boot** — валидация, Spring Security (сессии + CSRF для админки), единый формат ошибок, Swagger из коробки.
+- **MongoDB** — стихи и задания — самостоятельные документы без связей, схема может меняться (тип задания, пропуски).
+- **Redis** — хранилище HTTP-сессий админа (Spring Session): сессии переживают перезапуск бэкенда.
+- **Админ-сайт** — отдельное React-приложение: расширению админ-API не нужен, а у бэка нет CORS, поэтому
+  админка ходит через прокси того же origin.
+
+## Скриншоты
+
+Положите файлы в `docs/screenshots/` с этими именами:
+
+| | |
+|---|---|
+| ![Капча поверх YouTube](docs/screenshots/captcha.png) | ![Popup расширения](docs/screenshots/popup.png) |
+| ![Список стихов в админке](docs/screenshots/admin-list.png) | ![Редактор стихотворения](docs/screenshots/admin-editor.png) |
+
+## Команда и роли
+
+| Участник | Роль и вклад |
+|----------|--------------|
+| _Имя Фамилия_ | _например: бэкенд (Spring, Mongo, Security), CI_ |
+| _Имя Фамилия_ | _например: расширение Chrome (content/background/popup)_ |
+| _Имя Фамилия_ | _например: админ-сайт, тесты фронта_ |
 
 ## Быстрый старт
 
